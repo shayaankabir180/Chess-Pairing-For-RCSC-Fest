@@ -1,0 +1,611 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Chess Tournament Manager</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: an arbiter's pairing sheet. Ruled lists instead of cards, board numbers in the margin,
+   results entered as 1–0 / ½–½ / 0–1, ink-black rules with one scoresheet-blue accent. */
+:root{
+  --bg:#f7f8fa; --surface:#ffffff; --surface2:#eceef3; --ink:#0e1116; --muted:#5d6470; --line:#cfd4dc;
+  --accent:#2340c8; --accent-ink:#ffffff; --warn:#b3261e;
+  --font-ui:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-head:'Barlow Condensed','IBM Plex Sans',system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1014; --surface:#14171c; --surface2:#1c2027; --ink:#eceef2; --muted:#9097a3; --line:#2a2f38;
+    --accent:#8da2ff; --accent-ink:#0e1014; --warn:#ff8a80; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1014; --surface:#14171c; --surface2:#1c2027; --ink:#eceef2; --muted:#9097a3; --line:#2a2f38;
+  --accent:#8da2ff; --accent-ink:#0e1014; --warn:#ff8a80; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:15px;line-height:1.5;
+  padding-block:0 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-head);margin:0;line-height:1.1;text-wrap:balance}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num,.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+label{display:block;font-size:.8rem;color:var(--muted);font-weight:500}
+label input{margin-top:4px;color:var(--ink)}
+
+/* masthead */
+.mast{padding-block:26px 14px;display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+.mast .kick{font-family:var(--font-head);font-weight:600;letter-spacing:.12em;text-transform:uppercase;font-size:.85rem;color:var(--muted)}
+.mast h1{font-size:clamp(2rem,6vw,3.1rem);font-weight:700;text-transform:uppercase;letter-spacing:.01em}
+.sync{margin-left:auto;font-family:var(--font-mono);font-size:.72rem;color:var(--muted);text-align:right}
+
+/* progress rail */
+.rail{display:flex;flex-wrap:wrap;gap:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.rail a{flex:1 1 7rem;min-width:0;padding:8px 14px 8px 0;margin-right:14px;color:var(--ink);text-decoration:none;position:relative}
+.rail .k{display:block;font-family:var(--font-head);font-weight:600;font-size:.82rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.rail .v{display:block;font-family:var(--font-mono);font-size:.9rem}
+.rail i{display:block;height:2px;background:var(--line);margin-top:6px;position:relative}
+.rail i b{position:absolute;inset:0 auto 0 0;background:var(--ink);display:block}
+.rail a.cur .k{color:var(--accent)}
+.rail a.cur i b{background:var(--accent)}
+
+/* tabs */
+.tabs{display:flex;gap:22px;overflow-x:auto;margin-block:16px 22px}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:4px 0;font-family:var(--font-head);font-weight:600;font-size:1.1rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+
+/* controls */
+.btn{background:transparent;border:1px solid var(--ink);border-radius:2px;padding:5px 12px;font-weight:500;line-height:1.3}
+.btn:hover{background:var(--surface2)}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.pri:hover{opacity:.88}
+.btn.sm{padding:2px 9px;font-size:.82rem}
+.btn.danger{color:var(--warn);border-color:var(--warn)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.lnk{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;text-underline-offset:3px;font-size:.82rem}
+.lnk.danger{color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--ink);border-radius:2px;overflow:hidden}
+.seg button{background:none;border:0;padding:4px 13px;font-weight:500;border-right:1px solid var(--ink)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.seg button[disabled]{opacity:.4;cursor:not-allowed}
+input[type=text],input[type=time],input[type=number],textarea{background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:6px 9px;width:100%;min-width:0}
+input:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical}
+.note{color:var(--muted);font-size:.86rem}
+.sec{margin-block:0 34px}
+.sec>h2,.hd{font-size:1.05rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;border-top:2px solid var(--ink);padding-top:8px;margin-bottom:12px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.hd .ct{font-family:var(--font-mono);font-size:.82rem;letter-spacing:0;color:var(--muted);text-transform:none;font-weight:400}
+.box{border:1px solid var(--line);background:var(--surface);padding:14px 16px;border-radius:2px}
+.callout{border-left:3px solid var(--accent);padding:6px 0 6px 12px;margin-block:10px}
+
+/* pairing list */
+.list{border-top:1px solid var(--ink)}
+.mhead,.mrow{display:grid;grid-template-columns:5.2rem minmax(0,1fr) auto minmax(0,1fr) 5.2rem;gap:0 12px;align-items:center}
+.mhead{font-family:var(--font-head);font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-size:.78rem;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--line)}
+.mhead .c{text-align:center}
+.mrow{padding:9px 0;border-bottom:1px solid var(--line)}
+.mrow.wait{color:var(--muted)}
+.bd{display:flex;flex-direction:column;line-height:1.15}
+.bd .bn{font-family:var(--font-head);font-weight:700;font-size:1.7rem}
+.bd .stt{font-family:var(--font-mono);font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.mrow.done .stt{color:var(--ink)}
+.mrow.tbk .stt{color:var(--accent)}
+.side{display:flex;align-items:baseline;gap:8px;min-width:0}
+.side.r{justify-content:flex-start}
+.side .no{font-family:var(--font-mono);font-size:.78rem;color:var(--muted);min-width:1.6em}
+.side .nm{min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.side .nm small{display:block;color:var(--muted);font-size:.72rem}
+.side.empty .nm{font-style:italic}
+.side.win .nm{font-weight:600}
+.side.win .nm::after{content:"  →";color:var(--accent)}
+.side.lose{color:var(--muted)}
+.sq{width:11px;height:11px;flex:none;border:1.5px solid var(--ink);align-self:center;display:inline-block}
+.sq.w{background:var(--bg)}
+.sq.b{background:var(--ink)}
+.rs{text-align:center}
+.rb{display:inline-flex;border:1px solid var(--ink);border-radius:2px;overflow:hidden}
+.rb .r{background:none;border:0;border-right:1px solid var(--ink);padding:4px 10px;font-family:var(--font-mono);font-size:.84rem;min-width:3.6rem}
+.rb .r:last-child{border-right:0}
+.rb .r:hover{background:var(--surface2)}
+.rb .r.on{background:var(--ink);color:var(--bg)}
+.rv{font-family:var(--font-mono);font-size:.9rem}
+.ro-only{display:none}
+body.ro .ro-only{display:inline}
+.ax{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.arm{grid-column:1/-1;margin-top:8px;padding:8px 12px;border-left:3px solid var(--accent);background:var(--surface2);font-size:.88rem;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.arm b{font-family:var(--font-head);letter-spacing:.06em;text-transform:uppercase;font-size:.95rem}
+.stale{grid-column:1/-1;color:var(--warn);font-size:.78rem}
+
+/* tables */
+.tw{overflow-x:auto;border-top:1px solid var(--ink)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px 7px 0;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-family:var(--font-head);font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.c,th.c{text-align:center}
+td.in{white-space:normal;min-width:9rem}
+tr.top td{font-weight:600}
+tr.top td:first-child{box-shadow:inset 3px 0 0 var(--accent);padding-left:8px}
+.tag{font-family:var(--font-head);font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.tag.warn{color:var(--warn)}
+.podium{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+.podium li{display:grid;grid-template-columns:3.2rem minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
+.podium .big{font-family:var(--font-head);font-weight:700;font-size:2.6rem;line-height:1}
+.podium li:first-child .big{color:var(--accent)}
+.podium .pname{font-family:var(--font-head);font-weight:600;font-size:1.7rem;line-height:1.15;overflow-wrap:anywhere}
+.podium .pp{font-family:var(--font-mono);font-size:.9rem;color:var(--muted)}
+.rules h3{font-size:1rem;letter-spacing:.1em;text-transform:uppercase;border-top:1px solid var(--line);padding-top:8px;margin-block:22px 6px;font-weight:600}
+.rules ul,.rules ol{margin:6px 0;padding-left:1.3em;max-width:70ch}
+.rules li{margin-block:4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:7px 14px;border-radius:2px;font-size:.85rem;z-index:20;max-width:calc(100% - 32px)}
+body.ro .edit{display:none!important}
+
+@media (max-width:720px){
+  .mhead{display:none}
+  .mrow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"bd ax" "l l" "rs rs" "r r";gap:6px 12px;padding:12px 0}
+  .mrow .bd{grid-area:bd;flex-direction:row;align-items:baseline;gap:10px}
+  .mrow .side.l{grid-area:l}.mrow .side.r{grid-area:r}.mrow .rs{grid-area:rs;text-align:left}.mrow .ax{grid-area:ax}
+  .rail a{flex-basis:40%}
+  .sync{width:100%;margin-left:0;text-align:left}
+}
+</style>
+
+<div class="wrap">
+  <header class="mast">
+    <div>
+      <div class="kick">Rajshahi College Science Club · 10th Science Festival</div>
+      <h1>Chess Tournament Manager</h1>
+    </div>
+    <div class="sync" id="sync" aria-live="polite"></div>
+  </header>
+  <nav class="rail" id="stages" aria-label="Progress"></nav>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <main id="app"></main>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(function(){
+"use strict";
+var LS='rcsc-chess-v1', DOCP='tournament/state';
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function $(s,r){return (r||document).querySelector(s)}
+
+/* ---------- state ---------- */
+function defaults(){
+  var p=[];for(var i=1;i<=64;i++)p.push({id:i,name:'',note:''});
+  return {v:1,opts:{pairing:'bracket',start:'10:00',slot:25,arm:10,gap:10},players:p,res:{},rrOrder:null};
+}
+function normalize(o){
+  var d=defaults();if(!o||typeof o!=='object')return d;
+  if(o.opts)for(var k in d.opts)if(o.opts[k]!==undefined)d.opts[k]=o.opts[k];
+  if(Array.isArray(o.players))o.players.forEach(function(p){if(p&&p.id>=1&&p.id<=64){d.players[p.id-1]={id:p.id,name:String(p.name||''),note:String(p.note||'')}}});
+  if(o.res&&typeof o.res==='object')d.res=o.res;
+  if(Array.isArray(o.rrOrder))d.rrOrder=o.rrOrder;
+  return d;
+}
+var S=defaults();
+try{var raw=localStorage.getItem(LS);if(raw)S=normalize(JSON.parse(raw))}catch(e){}
+
+var view=(location.hash||'').slice(1);
+var VIEWS=['players','knockout','robin','plan','rules'];
+if(VIEWS.indexOf(view)<0)view='knockout';
+var kr=0, rrr=0, filter='all';
+
+/* ---------- logic ---------- */
+function seedOrder(n){var a=[1];while(a.length<n){var s=a.length*2;a=a.reduce(function(r,x){r.push(x,s+1-x);return r},[])}return a}
+function pn(id){var p=S.players[id-1];return p&&p.name.trim()?p.name.trim():'Player '+id}
+function pnote(id){var p=S.players[id-1];return p?p.note.trim():''}
+
+function mk(id,no,board,rd,p1,p2){
+  var m={id:id,no:no,board:board,rd:rd,p1:p1,p2:p2,ready:!!(p1&&p2),rec:null,stale:false,winner:null,w:null,b:null,status:'wait',kind:'ko'};
+  var r=S.res[id];
+  if(r&&m.ready&&r.a===p1&&r.b===p2)m.rec=r;
+  else if(r&&r.res&&(!m.ready||r.a!==p1||r.b!==p2))m.stale=true;
+  var base=((board+rd)%2===0)?p1:p2;
+  var swap=!!(m.rec&&m.rec.swap);
+  if(m.ready){var o=(base===p1)?p2:p1;m.w=swap?o:base;m.b=swap?base:o}
+  if(m.rec){
+    if(m.rec.res==='p1')m.winner=p1;else if(m.rec.res==='p2')m.winner=p2;
+    else if(m.rec.res==='draw'&&m.rec.tb)m.winner=m.rec.tb==='p1'?p1:p2;
+  }
+  m.status=m.winner?'done':(m.rec&&m.rec.res==='draw')?'tb':m.ready?'ready':'wait';
+  return m;
+}
+function rrSchedule(ids){
+  var n=ids.length,arr=ids.slice(),rounds=[],bal={},last={};
+  ids.forEach(function(i){bal[i]=0;last[i]=0});
+  for(var r=0;r<n-1;r++){
+    var ps=[];
+    for(var i=0;i<n/2;i++){
+      var a=arr[i],b=arr[n-1-i],w,k;
+      if(bal[a]!==bal[b]){if(bal[a]<bal[b]){w=a;k=b}else{w=b;k=a}}
+      else if(last[a]!==last[b]){
+        if(last[a]===1){w=b;k=a}else if(last[b]===1){w=a;k=b}else if(last[a]===-1){w=a;k=b}else{w=b;k=a}
+      }else{if((r+i)%2===0){w=a;k=b}else{w=b;k=a}}
+      bal[w]++;bal[k]--;last[w]=1;last[k]=-1;ps.push([w,k]);
+    }
+    rounds.push(ps);arr=[arr[0],arr[n-1]].concat(arr.slice(1,n-1));
+  }
+  return rounds;
+}
+function derive(){
+  var D={rounds:[],byId:{},q:null,rr:null,counts:{}};
+  var sizes=[32,16,8],no=0,prev=null,order=seedOrder(64);
+  sizes.forEach(function(cnt,ri){
+    var ms=[],pool=null;
+    if(ri>0&&S.opts.pairing==='reseed'&&prev.every(function(m){return m.winner}))
+      pool=prev.map(function(m){return m.winner}).sort(function(a,b){return a-b});
+    for(var k=0;k<cnt;k++){
+      var p1=null,p2=null,sa=null,sb=null;
+      if(ri===0){p1=order[2*k];p2=order[2*k+1]}
+      else if(S.opts.pairing==='reseed'){if(pool){p1=pool[k];p2=pool[pool.length-1-k]}}
+      else{p1=prev[2*k].winner;p2=prev[2*k+1].winner;sa=prev[2*k].no;sb=prev[2*k+1].no}
+      var m=mk('k'+(ri+1)+'-'+(k+1),++no,k+1,ri+1,p1,p2);m.sa=sa;m.sb=sb;
+      ms.push(m);D.byId[m.id]=m;
+    }
+    D.rounds.push(ms);prev=ms;
+  });
+  D.rounds.forEach(function(ms,i){D.counts['k'+(i+1)]=[ms.filter(function(m){return m.winner}).length,ms.length]});
+  var r3=D.rounds[2];
+  if(r3.every(function(m){return m.winner}))D.q=r3.map(function(m){return m.winner}).sort(function(a,b){return a-b});
+  var rrDone=0;
+  if(D.q){
+    var ok=S.rrOrder&&S.rrOrder.length===8&&S.rrOrder.slice().sort(function(a,b){return a-b}).join()===D.q.join();
+    if(ok){
+      var sched=rrSchedule(S.rrOrder),rounds=[];
+      sched.forEach(function(ps,r){
+        var ms=ps.map(function(pr,i){
+          var id='rr-'+(r+1)+'-'+(i+1),m={id:id,kind:'rr',rd:r+1,board:i+1,p1:pr[0],p2:pr[1],w:pr[0],b:pr[1],ready:true,rec:null,winner:null,status:'ready'};
+          var x=S.res[id];if(x&&x.a===pr[0]&&x.b===pr[1]&&x.res)m.rec=x;
+          if(m.rec)m.status='done';
+          return m;
+        });
+        ms.forEach(function(m){D.byId[m.id]=m;if(m.rec)rrDone++});
+        rounds.push(ms);
+      });
+      D.rr={order:S.rrOrder,rounds:rounds,standings:standings(S.rrOrder,rounds),done:rrDone};
+    }else D.rr={need:true};
+  }
+  D.counts.rr=[rrDone,28];
+  return D;
+}
+function standings(ids,rounds){
+  var st={};ids.forEach(function(i){st[i]={id:i,pts:0,w:0,d:0,l:0,g:0,sb:0,h2h:0,opp:{}}});
+  rounds.forEach(function(ms){ms.forEach(function(m){
+    if(!m.rec)return;
+    var a=m.p1,b=m.p2,sa=0,sbv=0,r=m.rec.res;
+    if(r==='p1'){sa=1;st[a].w++;st[b].l++}else if(r==='p2'){sbv=1;st[b].w++;st[a].l++}else{sa=.5;sbv=.5;st[a].d++;st[b].d++}
+    st[a].pts+=sa;st[b].pts+=sbv;st[a].g++;st[b].g++;st[a].opp[b]=sa;st[b].opp[a]=sbv;
+  })});
+  ids.forEach(function(i){var s=st[i];s.sb=0;s.h2h=0;for(var o in s.opp){s.sb+=s.opp[o]*st[o].pts;if(st[o].pts===s.pts)s.h2h+=s.opp[o]}});
+  var arr=ids.map(function(i){return st[i]});
+  arr.sort(function(x,y){return (y.pts-x.pts)||(y.h2h-x.h2h)||(y.sb-x.sb)||(y.w-x.w)||(x.id-y.id)});
+  var total=0;ids.forEach(function(i){total+=st[i].g});
+  var complete=total===56;
+  arr.forEach(function(s,i){
+    s.rank=i+1;s.tie=false;
+    var pv=arr[i-1],nx=arr[i+1];
+    function same(a,b){return a&&b&&a.pts===b.pts&&a.h2h===b.h2h&&a.sb===b.sb&&a.w===b.w}
+    if(same(s,pv)||same(s,nx))s.tie=true;
+  });
+  return {rows:arr,complete:complete};
+}
+function fmtPts(p){var i=Math.floor(p),h=p-i>0;return h?(i?i+'½':'½'):String(i)}
+
+/* ---------- persistence ---------- */
+var dbDoc=null,dirty=false,writing=false,timer=null,lastJson='',canEdit=true,pendingRender=false;
+function setSync(t){var e=$('#sync');if(e)e.textContent=t+(canEdit?'':' · view only')}
+function touch(){
+  dirty=true;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+  clearTimeout(timer);timer=setTimeout(flush,500);setSync('Saving…');
+}
+function flush(){
+  if(!dbDoc){dirty=false;setSync('Saved in this browser');return}
+  if(writing){timer=setTimeout(flush,400);return}
+  writing=true;var json=JSON.stringify(S);
+  dbDoc.set({json:json,t:Date.now()}).then(function(){
+    lastJson=json;dirty=(JSON.stringify(S)!==json);setSync('Saved');
+  }).catch(function(e){
+    if(e&&e.code==='invalid_argument'){canEdit=false;document.body.classList.add('ro');setSync('No permission to edit')}
+    else setSync('Not saved to server, kept in this browser');
+  }).then(function(){writing=false;if(dirty&&canEdit){clearTimeout(timer);timer=setTimeout(flush,800)}});
+}
+function initDb(){
+  if(!window.claude||!window.claude.use){setSync('Saved in this browser');return}
+  var slow=setTimeout(function(){setSync('Cannot reach server, working locally')},10000);
+  Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
+    var db=r[0],user=r[1];
+    if(!db){clearTimeout(slow);setSync('Saved in this browser');return}
+    var p=user&&user.canEdit?Promise.resolve(user.canEdit()):Promise.resolve(true);
+    return p.then(function(ce){
+      canEdit=ce!==false;document.body.classList.toggle('ro',!canEdit);
+      dbDoc=db.doc(DOCP);
+      dbDoc.onSnapshot(function(snap){
+        if(!snap.metadata.fromCache)clearTimeout(slow);
+        if(!snap.exists){if(!snap.metadata.fromCache)setSync('Ready');return}
+        var d=snap.data();
+        if(d&&d.json&&d.json!==lastJson&&!dirty&&!writing){
+          try{S=normalize(JSON.parse(d.json));lastJson=d.json;
+            try{localStorage.setItem(LS,d.json)}catch(e){}
+            softRender();
+          }catch(e){}
+        }
+        setSync('Saved');
+      },function(){clearTimeout(slow);setSync('Server connection lost, working locally')});
+    });
+  }).catch(function(){clearTimeout(slow);setSync('Saved in this browser')});
+}
+function softRender(){
+  var a=document.activeElement;
+  if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')){pendingRender=true;return}
+  render();
+}
+document.addEventListener('focusout',function(){if(pendingRender){pendingRender=false;setTimeout(render,50)}});
+
+/* ---------- helpers ---------- */
+var toastT;
+function toast(t){var e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){e.hidden=true},2200)}
+function copyText(t,msg){
+  function fb(){
+    var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');toast(msg)}catch(e){toast('Copy failed, select the text and copy it manually')}ta.remove();
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast(msg)},fb);else fb();
+}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);var t=a[i];a[i]=a[j];a[j]=t}return a}
+function coin(){return crypto.getRandomValues(new Uint8Array(1))[0]%2===0}
+function rdName(i){return ['Round 1 · 64 to 32','Round 2 · 32 to 16','Round 3 · 16 to 8'][i]}
+function timeStr(min){
+  min=Math.round(min);var h=Math.floor(min/60)%24,m=min%60;
+  var ap=h<12?'AM':'PM',h12=h%12===0?12:h%12;return h12+':'+String(m).padStart(2,'0')+' '+ap;
+}
+function pairLine(m){return 'Board '+m.board+': White — '+(m.w?'#'+m.w+' '+pn(m.w):'TBD')+'  |  Black — '+(m.b?'#'+m.b+' '+pn(m.b):'TBD')}
+
+/* ---------- views ---------- */
+var D;
+function renderStages(){
+  var c=D.counts,items=[['Round 1','k1','knockout',0],['Round 2','k2','knockout',1],['Round 3','k3','knockout',2],['Round robin','rr','robin',0],['Prizes','','robin',0]];
+  var cur=-1;
+  for(var i=0;i<4;i++){if(c[items[i][1]][0]<c[items[i][1]][1]){cur=i;break}}
+  if(cur<0)cur=4;
+  var h='';
+  items.forEach(function(it,i){
+    var txt,pct;
+    if(i<4){var d=c[it[1]][0],t=c[it[1]][1];pct=d/t*100;txt=d+'/'+t}
+    else{var fin=D.rr&&D.rr.standings&&D.rr.standings.complete;pct=fin?100:0;txt=fin?'announce':'pending'}
+    h+='<a class="'+(i===cur?'cur':'')+'" href="#'+it[2]+'" data-go="'+it[2]+'" data-r="'+it[3]+'"><span class="k">'+it[0]+'</span><span class="v">'+txt+'</span><i><b style="width:'+pct+'%"></b></i></a>';
+  });
+  $('#stages').innerHTML=h;
+  return cur;
+}
+function renderTabs(){
+  var names={players:'Players',knockout:'Knockout',robin:'Round robin',plan:'Schedule',rules:'Rules'};
+  $('#tabs').innerHTML=VIEWS.map(function(v){return '<button class="tab" role="tab" data-tab="'+v+'" aria-selected="'+(v===view)+'">'+names[v]+'</button>'}).join('');
+}
+
+function sideCell(id,cls,slotText,m,colour){
+  if(!id)return '<div class="side '+cls+' empty"><span class="nm">'+slotText+'</span></div>';
+  var win=m.winner===id,lose=m.winner&&m.winner!==id,note=pnote(id);
+  return '<div class="side '+cls+(win?' win':'')+(lose?' lose':'')+'">'+(colour?'<i class="sq '+colour+'" title="'+(colour==='w'?'White':'Black')+'"></i>':'')+'<span class="no">'+id+'</span><span class="nm">'+esc(pn(id))+(note?'<small>'+esc(note)+'</small>':'')+'</span></div>';
+}
+function row(m){
+  var rec=m.rec,cur=rec&&rec.res;
+  var stt=m.status==='done'?'Done':m.status==='tb'?'Armageddon':m.status==='ready'?'Ready':'Waiting';
+  var h='<div class="mrow'+(m.status==='done'?' done':'')+(m.status==='tb'?' tbk':'')+(!m.ready?' wait':'')+'">';
+  h+='<div class="bd"><span class="bn">'+m.board+'</span><span class="stt">'+(m.kind==='ko'?'#'+m.no+' · ':'')+stt+'</span></div>';
+  if(!m.ready){
+    var t1=m.kind==='ko'&&m.sa?'Winner of #'+m.sa:'To be decided',t2=m.kind==='ko'&&m.sb?'Winner of #'+m.sb:'To be decided';
+    h+=sideCell(m.p1,'l',t1,m,null)+'<div class="rs"><span class="rv">v</span></div>'+sideCell(m.p2,'r',t2,m,null)+'<div class="ax"></div>';
+    if(m.stale)h+='<div class="stale">An earlier result for this board was cleared because the players changed.</div>';
+    return h+'</div>';
+  }
+  var wS=m.w===m.p1?'p1':'p2',bS=wS==='p1'?'p2':'p1';
+  var txt=cur===wS?'1–0':cur===bS?'0–1':cur==='draw'?'½–½':'';
+  h+=sideCell(m.w,'l',null,m,'w');
+  h+='<div class="rs"><div class="rb edit" role="group" aria-label="Result for board '+m.board+'">'+
+    '<button class="r'+(cur===wS?' on':'')+'" data-act="win" data-id="'+m.id+'" data-side="'+wS+'" title="White wins">1–0</button>'+
+    '<button class="r'+(cur==='draw'?' on':'')+'" data-act="draw" data-id="'+m.id+'" title="Draw">½–½</button>'+
+    '<button class="r'+(cur===bS?' on':'')+'" data-act="win" data-id="'+m.id+'" data-side="'+bS+'" title="Black wins">0–1</button></div><span class="rv ro-only">'+(txt||'v')+'</span></div>';
+  h+=sideCell(m.b,'r',null,m,'b');
+  var ax='';
+  if(m.kind==='ko'&&!cur)ax+='<button class="lnk" data-act="swap" data-id="'+m.id+'">swap colours</button>';
+  if(cur)ax+='<button class="lnk danger" data-act="clear" data-id="'+m.id+'">clear</button>';
+  h+='<div class="ax edit">'+ax+'</div>';
+  if(m.kind==='ko'&&cur==='draw'){
+    var armW=rec.armW?(rec.armW==='p1'?m.p1:m.p2):null,armB=armW?(armW===m.p1?m.p2:m.p1):null;
+    h+='<div class="arm"><b>Armageddon</b>';
+    if(!armW)h+='<span>Drawn. Toss a coin for colours. White 5 min, Black 4 min, Black wins a draw.</span><button class="btn sm pri edit" data-act="toss" data-id="'+m.id+'">Toss coin</button>';
+    else{
+      h+='<span>White (5 min): <b style="font-family:var(--font-ui);text-transform:none;letter-spacing:0;font-size:inherit">'+esc(pn(armW))+'</b> · Black (4 min): <b style="font-family:var(--font-ui);text-transform:none;letter-spacing:0;font-size:inherit">'+esc(pn(armB))+'</b>. Black wins a draw.</span>';
+      h+='<span class="edit row" style="gap:8px"><button class="btn sm'+(rec.tb==='p1'?' pri':'')+'" data-act="tb" data-id="'+m.id+'" data-side="p1">'+esc(pn(m.p1))+' advances</button><button class="btn sm'+(rec.tb==='p2'?' pri':'')+'" data-act="tb" data-id="'+m.id+'" data-side="p2">'+esc(pn(m.p2))+' advances</button><button class="lnk" data-act="toss" data-id="'+m.id+'">toss again</button></span>';
+    }
+    h+='</div>';
+  }
+  return h+'</div>';
+}
+function listHtml(ms){
+  return '<div class="list"><div class="mhead"><span>Board</span><span>White</span><span class="c">Result</span><span>Black</span><span></span></div>'+ms.map(row).join('')+'</div>';
+}
+function copyBtn(ms,title){return '<button class="btn sm" data-act="copy" data-title="'+esc(title)+'" data-ids="'+ms.map(function(m){return m.id}).join(',')+'">Copy pairings</button>'}
+
+function viewKnockout(cur){
+  var ms=D.rounds[kr],c=D.counts['k'+(kr+1)];
+  var h='<section class="sec"><div class="row" style="margin-bottom:16px"><div class="seg" role="group" aria-label="Round">';
+  [0,1,2].forEach(function(i){h+='<button data-kr="'+i+'" aria-pressed="'+(kr===i)+'">Round '+(i+1)+'</button>'});
+  h+='</div><div class="seg" role="group" aria-label="Filter">'+[['all','All'],['open','Open'],['done','Done']].map(function(f){return '<button data-f="'+f[0]+'" aria-pressed="'+(filter===f[0])+'">'+f[1]+'</button>'}).join('')+'</div>'+copyBtn(ms,rdName(kr))+'</div>';
+  h+='<h2 class="hd">'+rdName(kr)+'<span class="ct">'+c[0]+' of '+c[1]+' finished</span></h2>';
+  if(kr>0&&S.opts.pairing==='reseed'&&!ms.some(function(m){return m.ready}))h+='<div class="callout">In re-seed mode this round is paired all at once, after every game in the previous round has finished.</div>';
+  var list=ms.filter(function(m){return filter==='all'||(filter==='done'?m.status==='done':m.status!=='done')});
+  h+=list.length?listHtml(list):'<p class="note">No matches match this filter.</p>';
+  h+='</section>';
+  return h;
+}
+function viewRobin(){
+  var h='';
+  if(!D.q){
+    var c=D.counts.k3;
+    return '<section class="sec"><h2>Round robin</h2><p class="note" style="max-width:60ch">The top 8 players appear here once Round 3 is finished. '+c[0]+' of '+c[1]+' games are done so far.</p></section>';
+  }
+  if(D.rr.need){
+    h+='<section class="sec"><h2>Top 8 are set</h2><div class="tw" style="margin-bottom:14px"><table><thead><tr><th>Player no.</th><th>Name</th></tr></thead><tbody>'+D.q.map(function(i){return '<tr><td class="num">'+i+'</td><td class="in">'+esc(pn(i))+'</td></tr>'}).join('')+'</tbody></table></div><p class="note" style="max-width:60ch">Set the starting order for the round robin. All 7 rounds of pairings and colours are generated from it.</p><div class="row edit"><button class="btn pri" data-act="rrdraw" data-mode="random">Random draw</button><button class="btn" data-act="rrdraw" data-mode="seed">By player number</button></div></section>';
+    return h;
+  }
+  var rr=D.rr,st=rr.standings;
+  if(st.complete){
+    var r=st.rows,tieTop=r.slice(0,3).some(function(x){return x.tie});
+    h+='<section class="sec"><h2>Final result</h2><ol class="podium">'+[0,1,2].map(function(i){return '<li><span class="big">'+(i+1)+'</span><span class="pname">'+esc(pn(r[i].id))+'</span><span class="pp">'+fmtPts(r[i].pts)+' pts · no. '+r[i].id+'</span></li>'}).join('')+'</ol>';
+    if(tieTop)h+='<div class="callout">There is a tie in the prize positions. Points, head-to-head, Sonneborn-Berger and wins are all equal, so play an Armageddon playoff between these players.</div>';
+    h+='</section>';
+  }
+  h+='<section class="sec"><div class="row" style="margin-bottom:16px"><div class="seg" role="group" aria-label="Round">'+rr.rounds.map(function(_,i){return '<button data-rr="'+i+'" aria-pressed="'+(rrr===i)+'">R'+(i+1)+'</button>'}).join('')+'</div>'+copyBtn(rr.rounds[rrr],'Round robin, round '+(rrr+1))+(rr.done===0?'<button class="btn sm edit" data-act="rrdraw" data-mode="random">Draw again</button>':'')+'</div>';
+  h+='<h2 class="hd">Round robin · round '+(rrr+1)+'<span class="ct">'+rr.done+' of 28 finished</span></h2>'+listHtml(rr.rounds[rrr])+'</section>';
+  h+='<section class="sec"><h2>Standings</h2><div class="tw"><table><thead><tr><th class="c">#</th><th>Player</th><th class="c">Games</th><th class="c">W</th><th class="c">D</th><th class="c">L</th><th class="c">Pts</th><th class="c" title="Sonneborn-Berger">SB</th><th></th></tr></thead><tbody>';
+  st.rows.forEach(function(s,i){
+    var top=st.complete&&i<3;
+    h+='<tr class="'+(top?'top':'')+'"><td class="c num">'+s.rank+'</td><td class="in"><span class="num" style="color:var(--muted)">'+s.id+'</span>&nbsp; '+esc(pn(s.id))+'</td><td class="c num">'+s.g+'</td><td class="c num">'+s.w+'</td><td class="c num">'+s.d+'</td><td class="c num">'+s.l+'</td><td class="c num"><b>'+fmtPts(s.pts)+'</b></td><td class="c num">'+(s.sb%1?s.sb.toFixed(2):s.sb)+'</td><td>'+(top?'<span class="tag">Prize</span> ':'')+(s.tie&&s.g>0?'<span class="tag warn">Tie</span>':'')+'</td></tr>';
+  });
+  h+='</tbody></table></div><p class="note" style="margin-top:8px">Tie-break order: points, head-to-head among players level on points, SB, number of wins.</p></section>';
+  var ord=rr.order;
+  h+='<section class="sec"><h2>Cross table</h2><div class="tw"><table><thead><tr><th>Player</th>'+ord.map(function(_,i){return '<th class="c">'+(i+1)+'</th>'}).join('')+'</tr></thead><tbody>';
+  ord.forEach(function(a,i){
+    h+='<tr><td><span class="num" style="color:var(--muted)">'+(i+1)+'</span>&nbsp; '+esc(pn(a))+'</td>';
+    ord.forEach(function(b){
+      var cell='·';
+      if(a!==b){
+        rr.rounds.forEach(function(ms){ms.forEach(function(m){
+          if(m.rec&&((m.p1===a&&m.p2===b)||(m.p1===b&&m.p2===a))){
+            cell=m.rec.res==='draw'?'½':((m.rec.res==='p1')===(m.p1===a)?'1':'0');
+          }else if(!m.rec&&((m.p1===a&&m.p2===b)||(m.p1===b&&m.p2===a)))cell='';
+        })});
+      }
+      h+='<td class="c num">'+cell+'</td>';
+    });
+    h+='</tr>';
+  });
+  h+='</tbody></table></div></section>';
+  return h;
+}
+function viewPlayers(){
+  var started=Object.keys(S.res).some(function(k){return S.res[k]&&S.res[k].res});
+  var h='<section class="sec"><h2>How pairings are made</h2><div class="seg" role="group"><button data-opt="pairing" data-val="bracket" aria-pressed="'+(S.opts.pairing==='bracket')+'" '+(started?'disabled':'')+'>Bracket (recommended)</button><button data-opt="pairing" data-val="reseed" aria-pressed="'+(S.opts.pairing==='reseed')+'" '+(started?'disabled':'')+'>Re-seed every round</button></div>';
+  h+='<p class="note" style="margin:10px 0 0;max-width:72ch"><b>Bracket:</b> winners of matches 1 and 2 meet in the next round. As soon as two feeder matches finish, their next pairing is created, so nobody waits for the slowest board. <b>Re-seed:</b> once a round is fully finished, the lowest player number plays the highest remaining number. It is a little fairer, but everyone waits for the last game. This cannot be changed after the first result is entered.</p></section>';
+  h+='<section class="sec edit"><h2>Paste all names</h2><p class="note" style="margin-top:0;max-width:72ch">One name per line, in order from Player 1 to Player 64. To add an ID or institution, put a tab after the name.</p><textarea id="bulk" rows="5" placeholder="Name of Player 1&#10;Name of Player 2"></textarea><div class="row" style="margin-top:10px"><button class="btn pri" data-act="bulk">Apply names</button></div></section>';
+  h+='<section class="sec"><h2>64 players</h2><div class="tw"><table><thead><tr><th class="c">No.</th><th>Name</th><th>ID / institution (optional)</th></tr></thead><tbody>';
+  S.players.forEach(function(p){
+    h+='<tr><td class="c num">'+p.id+'</td><td class="in"><input type="text" id="pn'+p.id+'" data-pi="'+p.id+'" data-f="name" value="'+esc(p.name)+'" placeholder="Player '+p.id+'" aria-label="Player '+p.id+' name"></td><td class="in"><input type="text" id="pt'+p.id+'" data-pi="'+p.id+'" data-f="note" value="'+esc(p.note)+'" aria-label="Player '+p.id+' ID or institution"></td></tr>';
+  });
+  h+='</tbody></table></div></section>';
+  h+='<section class="sec edit"><h2>Backup and reset</h2><p class="note" style="margin-top:0">On tournament day, copy a backup now and then and keep it somewhere safe.</p><div class="row"><button class="btn" data-act="backup">Copy backup</button><button class="btn" data-act="restoretoggle">Restore from backup</button><button class="btn danger" data-act="reset">Erase everything and start over</button></div><div id="restorebox" hidden style="margin-top:12px"><textarea id="restoretxt" rows="4" placeholder="Paste the backup code here"></textarea><div class="row" style="margin-top:8px"><button class="btn pri" data-act="restore">Restore</button></div></div><div id="resetbox" hidden class="callout">All names and results will be erased. Are you sure?<div class="row" style="margin-top:8px"><button class="btn danger" data-act="resetyes">Yes, erase</button><button class="btn" data-act="resetno">No</button></div></div></section>';
+  return h;
+}
+function viewPlan(){
+  var o=S.opts,st=o.start.split(':'),t0=(+st[0]||0)*60+(+st[1]||0);
+  var slot=+o.slot||25,arm=+o.arm||0,gap=+o.gap||0;
+  var h='<section class="sec"><h2>Time estimate</h2><div class="row" style="align-items:flex-end;gap:16px">'+
+   '<label style="flex:1 1 9rem">Start time<input type="time" id="o-start" data-o="start" value="'+esc(o.start)+'"></label>'+
+   '<label style="flex:1 1 9rem">Minutes per game slot<input type="number" id="o-slot" data-o="slot" min="5" max="90" value="'+esc(slot)+'"></label>'+
+   '<label style="flex:1 1 9rem">Armageddon buffer (knockout)<input type="number" id="o-arm" data-o="arm" min="0" max="60" value="'+esc(arm)+'"></label>'+
+   '<label style="flex:1 1 9rem">Break between rounds<input type="number" id="o-gap" data-o="gap" min="0" max="60" value="'+esc(gap)+'"></label></div>'+
+   '<p class="note" style="max-width:72ch">In a 5+3 game each side usually uses 8 to 9 minutes, so a full game runs 16 to 18 minutes. Seating, setting clocks and handing in results bring the slot to about 25 minutes. Adjust it to match your experience.</p></section>';
+  var rows=[],t=t0;
+  [['Round 1','32 games, 32 boards',slot+arm],['Round 2','16 games, 16 boards',slot+arm],['Round 3','8 games, 8 boards',slot+arm]].forEach(function(x){rows.push([x[0],x[1],t,t+x[2]]);t+=x[2]+gap});
+  for(var r=1;r<=7;r++){rows.push(['Round robin '+r,'4 games, 4 boards',t,t+slot]);t+=slot+(r<7?Math.min(gap,5):0)}
+  h+='<section class="sec"><h2>Estimated schedule</h2><div class="tw"><table><thead><tr><th>Stage</th><th>Games</th><th>Start</th><th>End</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="num">'+timeStr(r[2])+'</td><td class="num">'+timeStr(r[3])+'</td></tr>'}).join('')+'</tbody></table></div>';
+  h+='<p class="note" style="margin-top:8px;max-width:72ch">Total: about <b>'+Math.floor((t-t0)/60)+' h '+((t-t0)%60)+' min</b>. Round robin breaks are capped at 5 minutes. In bracket mode, winners of early finishing matches get their next pairing immediately, so real time can be a little shorter.</p></section>';
+  return h;
+}
+function viewRules(){
+  return '<section class="sec rules"><div class="callout" style="margin-top:0">These rules are suggestions. Your organizing committee should finalize them before announcing.</div>'+
+  '<h3>Format at a glance</h3><ul><li>Knockout from 64 to 32, then 16, then 8 players. Each match is one game at 5 minutes plus 3 seconds per move.</li><li>The top 8 play a single round robin: 7 rounds, 28 games. Nobody carries points over from the knockout, everyone starts on zero.</li><li>In the round robin a win is 1 point, a draw ½, a loss 0. The top three on points win prizes.</li></ul>'+
+  '<h3>If a knockout game is drawn (Armageddon)</h3><ol><li>Both players stay at the board. The arbiter decides colours by coin toss (use the Toss coin button in the tool).</li><li>White gets 5 minutes, Black gets 4 minutes. If the game is drawn, Black wins.</li><li>If the clock supports it, add a 3 second increment from move 61.</li><li>If a clock cannot give two different times, use a fallback: a 3+2 sudden death game with colours reversed. If that is drawn too, reverse colours again and repeat.</li></ol>'+
+  '<h3>Prepare in advance</h3><ul><li>At least 4 spare clocks and boards beyond the 32 in use.</li><li>At least 2 clocks that can set a different time for each side. Check the manual of your digital clocks beforehand.</li><li>Set every clock to 5+3 before each round.</li><li>Score sheets. After each game both players write their names and the result and hand it to the arbiter.</li><li>One arbiter or floor volunteer for every 8 boards, plus 1 or 2 people to enter results in this tool.</li><li>A display table showing each round pairing with board numbers. Use Copy pairings to paste it into a slide or print it.</li></ul>'+
+  '<h3>General rules (suggested)</h3><ul><li>A player who has not arrived within 10 minutes of the round start forfeits. Enter a win for the opponent in the tool.</li><li>Touch-move and other behaviour follow standard chess rules. Mobile phones switched off or handed in.</li><li>The arbiter\'s decision is final.</li></ul>'+
+  '<h3>Tie-breaks in the round robin</h3><ol><li>Head-to-head result among players level on points.</li><li>Sonneborn-Berger (SB) score: the sum of the final points of the opponents you beat, plus half the points of those you drew with.</li><li>Number of wins.</li><li>If still level and the tie decides a prize position, play an Armageddon playoff.</li></ol></section>';
+}
+
+/* ---------- render ---------- */
+function render(){
+  D=derive();
+  var cur=renderStages();
+  if(typeof render.first==='undefined'){render.first=1;if(!location.hash&&cur>=0&&cur<3)kr=cur;if(cur===3||cur===4)view=view==='knockout'&&!location.hash?'robin':view}
+  renderTabs();
+  var h=view==='players'?viewPlayers():view==='knockout'?viewKnockout(cur):view==='robin'?viewRobin():view==='plan'?viewPlan():viewRules();
+  var y=window.scrollY;$('#app').innerHTML=h;window.scrollTo(0,y);
+  var ro=document.body.classList.contains('ro');
+  if(ro)document.querySelectorAll('#app input,#app textarea').forEach(function(e){e.readOnly=true});
+}
+
+/* ---------- actions ---------- */
+function ensure(m){
+  if(m.rec)return m.rec;
+  var r=S.res[m.id];
+  if(!r||r.a!==m.p1||r.b!==m.p2)r=S.res[m.id]={a:m.p1,b:m.p2};
+  return r;
+}
+function setRes(m,res){
+  var r=ensure(m);
+  if(r.res===res){return}
+  r.res=res;delete r.tb;if(res!=='draw')delete r.armW;
+}
+document.addEventListener('click',function(ev){
+  var t=ev.target.closest('[data-tab],[data-go],[data-kr],[data-f],[data-rr],[data-opt],[data-act]');
+  if(!t)return;
+  if(t.dataset.go){ev.preventDefault();view=t.dataset.go;history.replaceState(null,'','#'+view);if(view==='knockout')kr=+t.dataset.r;render();return}
+  if(t.dataset.tab){view=t.dataset.tab;history.replaceState(null,'','#'+view);render();window.scrollTo(0,0);return}
+  if(t.dataset.kr!==undefined){kr=+t.dataset.kr;render();return}
+  if(t.dataset.f){filter=t.dataset.f;render();return}
+  if(t.dataset.rr!==undefined){rrr=+t.dataset.rr;render();return}
+  if(t.dataset.opt){if(!canEdit||t.disabled)return;S.opts[t.dataset.opt]=t.dataset.val;touch();render();return}
+  var a=t.dataset.act,m=t.dataset.id?D.byId[t.dataset.id]:null;
+  if(a==='copy'){
+    var ids=t.dataset.ids.split(',');
+    copyText(t.dataset.title+'\n'+ids.map(function(i){return pairLine(D.byId[i])}).join('\n'),'Pairings copied');return;
+  }
+  if(a==='backup'){copyText(JSON.stringify(S),'Backup copied');return}
+  if(a==='restoretoggle'){var b=$('#restorebox');b.hidden=!b.hidden;return}
+  if(!canEdit)return;
+  if(a==='win'&&m){setRes(m,t.dataset.side)}
+  else if(a==='draw'&&m){setRes(m,'draw')}
+  else if(a==='tb'&&m){ensure(m).tb=t.dataset.side}
+  else if(a==='toss'&&m){ensure(m).armW=coin()?'p1':'p2'}
+  else if(a==='swap'&&m){var r=ensure(m);r.swap=!r.swap}
+  else if(a==='clear'&&m){var r2=S.res[m.id];if(r2){delete r2.res;delete r2.tb;delete r2.armW}}
+  else if(a==='rrdraw'){
+    S.rrOrder=t.dataset.mode==='random'?shuffle(D.q):D.q.slice();
+  }
+  else if(a==='bulk'){
+    var lines=$('#bulk').value.split('\n').map(function(l){return l.replace(/\r/g,'')}).filter(function(l){return l.trim()});
+    lines.slice(0,64).forEach(function(l,i){var p=l.split('\t');S.players[i].name=p[0].trim();if(p[1])S.players[i].note=p.slice(1).join(' ').trim()});
+    toast(Math.min(lines.length,64)+' names applied');
+  }
+  else if(a==='reset'){$('#resetbox').hidden=false;return}
+  else if(a==='resetno'){$('#resetbox').hidden=true;return}
+  else if(a==='resetyes'){S=defaults()}
+  else if(a==='restore'){
+    try{var o=JSON.parse($('#restoretxt').value);if(!o||!o.players)throw 0;S=normalize(o)}catch(e){toast('That backup code is not valid');return}
+  }
+  else return;
+  touch();render();
+});
+document.addEventListener('input',function(ev){
+  var t=ev.target;
+  if(!canEdit)return;
+  if(t.dataset.pi){S.players[+t.dataset.pi-1][t.dataset.f]=t.value;touch();return}
+  if(t.dataset.o){var v=t.value;S.opts[t.dataset.o]=(t.dataset.o==='start')?v:(+v||0);touch()}
+});
+document.addEventListener('change',function(ev){
+  var t=ev.target;if(t.dataset&&t.dataset.o){render()}
+});
+window.addEventListener('hashchange',function(){var v=location.hash.slice(1);if(VIEWS.indexOf(v)>=0&&v!==view){view=v;render()}});
+
+render();
+setSync('Loading…');
+initDb();
+})();
+</script>
+
+</body></html>
